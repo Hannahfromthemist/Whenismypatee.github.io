@@ -1,0 +1,186 @@
+{
+  "theme": "light",
+  "archetype": "ORGANIC & EARTHY / FRENCH BISTRO & PET COMFORT (Bleu & Beige)",
+  "language": "fr-FR",
+  "app_title": "When is my pâtée ?",
+  "entry_surfaces": {
+    "/": "Warm beige bistro canvas with French Navy and Cream card stack — hero pet status banner top, interactive 0-21 portion selector, tactile weekly random draw button with weekly lock badge, and full 7-day x 3-meal interactive schedule grid below"
+  },
+  "colors": {
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#F8F5EE",
+        "on_bg": "#14253D",
+        "on_bg_muted": "#56687F",
+        "roles": {
+          "link": "#1B4D89",
+          "error": "#B91C1C",
+          "success": "#1E7E34"
+        }
+      },
+      {
+        "name": "card_beige",
+        "kind": "solid",
+        "bg": "#EFE9DB",
+        "on_bg": "#14253D",
+        "on_bg_muted": "#5C6B7E",
+        "roles": {
+          "border": "#D8CFBA"
+        }
+      },
+      {
+        "name": "card_white",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#14253D",
+        "on_bg_muted": "#5B6C82",
+        "roles": {
+          "border": "#E8E2D2",
+          "highlight": "#1B4D89"
+        }
+      },
+      {
+        "name": "patee_active_slot",
+        "kind": "solid",
+        "bg": "#1B4D89",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#E0EAF6",
+        "roles": {
+          "badge": "#E5A93C",
+          "icon": "#FCD34D"
+        }
+      },
+      {
+        "name": "croquettes_slot",
+        "kind": "solid",
+        "bg": "#F2ECE0",
+        "on_bg": "#2C3E55",
+        "on_bg_muted": "#6E7F94"
+      },
+      {
+        "name": "locked_banner",
+        "kind": "solid",
+        "bg": "#EAE3D2",
+        "on_bg": "#1B3354",
+        "on_bg_muted": "#55677C"
+      },
+      {
+        "name": "today_highlight",
+        "kind": "solid",
+        "bg": "#FEF3C7",
+        "on_bg": "#78350F",
+        "on_bg_muted": "#92400E"
+      }
+    ],
+    "accent": "#1B4D89",
+    "on_accent": "#FFFFFF",
+    "brand_secondary": "#E5A93C",
+    "on_brand_secondary": "#1E293B",
+    "warm_beige_border": "#D8CDB6"
+  },
+  "typography": {
+    "font_heading": "'Lora Variable', serif",
+    "font_sans": "'DM Sans Variable', sans-serif",
+    "font_mono": "'JetBrains Mono Variable', monospace",
+    "scale_px": {
+      "display": 48,
+      "h1": 36,
+      "h2": 28,
+      "h3": 20,
+      "body": 16,
+      "caption": 14
+    },
+    "french_labels": {
+      "app_name": "When is my pâtée ?",
+      "tagline": "Le tirage aléatoire hebdomadaire pour les repas gourmands de votre compagnon",
+      "patee_count_title": "Nombre de pâtées par semaine",
+      "patee_count_subtitle": "Choisissez entre 0 et 21 repas gourmands (3 repas / jour × 7 jours)",
+      "draw_button_active": "🎲 Tirer au sort les repas de la semaine",
+      "draw_button_locked": "🔒 Tirage verrouillé jusqu'à lundi prochain",
+      "next_unlock_prefix": "Prochain tirage disponible :",
+      "current_week_badge": "Semaine du {startDate} au {endDate}",
+      "calendar_title": "Planning de la semaine",
+      "meal_matin": "Matin",
+      "meal_midi": "Midi",
+      "meal_soir": "Soir",
+      "slot_patee": "Pâtée Royale",
+      "slot_croquettes": "Croquettes habituelles",
+      "patee_summary": "{count} pâtées programmées sur 21 repas",
+      "next_patee_countdown": "Prochaine pâtée :",
+      "status_today": "Aujourd'hui",
+      "reset_draw_dev": "Réinitialiser pour tester (mode démo)"
+    }
+  },
+  "layout_and_grids": {
+    "container": "max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6 sm:space-y-8",
+    "header_style": "flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-[#E8E2D2] shadow-sm",
+    "selector_card": "p-6 sm:p-8 rounded-2xl bg-[#EFE9DB] border border-[#D8CFBA] shadow-sm space-y-5",
+    "draw_cta_section": "flex flex-col items-center justify-center p-6 rounded-2xl bg-white border border-[#E8E2D2] shadow-sm text-center space-y-3",
+    "calendar_grid_mode": "Bento Grid: 7 day columns (Lundi to Dimanche) on desktop/tablet, or collapsible Day cards on mobile. Each day contains 3 structured meal slots: Matin (08h), Midi (12h30), Soir (19h30).",
+    "meal_slot_card": "rounded-xl p-3 sm:p-4 border transition-all duration-200 flex flex-col justify-between min-h-[90px] sm:min-h-[110px]"
+  },
+  "motion": {
+    "library": "motion (from 'motion/react')",
+    "dice_roll_animation": "Dice shake and rotation with sound/vibration haptic feel and confetti particle effect when drawing",
+    "slot_reveal_stagger": "Staggered flip or fade-in card reveal across the 21 slots during the random draw (0.04s stagger delay)",
+    "patee_badge_bounce": "Micro scale bounce (scale: [1, 1.15, 1]) when highlighted as Pâtée",
+    "reduced_motion": "Wrap animations with prefers-reduced-motion checks and instant transition fallbacks"
+  },
+  "accessibility": {
+    "target_contrast": "WCAG AA (>= 4.5:1 for body and labels, >= 3:1 for large headers and interactive borders)",
+    "keyboard_nav": "Full keyboard tab flow through the number selector (- / + buttons or slider) and draw CTA button",
+    "aria_roles": "aria-live='polite' on the random draw feedback and status announcement; role='grid' and role='gridcell' for the weekly 7x3 table/cards",
+    "data_testids": [
+      "app-header",
+      "patee-slider",
+      "patee-count-display",
+      "btn-decrease-patee",
+      "btn-increase-patee",
+      "btn-random-draw",
+      "draw-lock-status",
+      "next-unlock-timer",
+      "calendar-weekly-grid",
+      "day-column-lundi",
+      "day-column-mardi",
+      "day-column-mercredi",
+      "day-column-jeudi",
+      "day-column-vendredi",
+      "day-column-samedi",
+      "day-column-dimanche",
+      "meal-slot-matin",
+      "meal-slot-midi",
+      "meal-slot-soir",
+      "next-patee-hero-card",
+      "btn-reset-demo"
+    ]
+  },
+  "media_and_images": {
+    "selected_images": [
+      {
+        "category": "cat_hero",
+        "description": "Joyful hungry cat ready for meal time",
+        "url": "https://images.unsplash.com/photo-1543852786-1cf6624b9987?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAxODF8MHwxfHNlYXJjaHwxfHxjdXRlJTIwY2F0JTIwbG9va2luZyUyMGh1bmdyeXxlbnwwfHx8fDE3OTcyNjYwNzN8MA&ixlib=rb-4.1.0&q=85",
+        "usage": "Hero avatar / illustration in the top status bar and empty state"
+      },
+      {
+        "category": "cat_eating_bowl",
+        "description": "Cat savoring delicious wet food pâtée",
+        "url": "https://images.unsplash.com/photo-1580238169544-86bf7cd8c84c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NjZ8MHwxfHNlYXJjaHwyfHxjYXQlMjBlYXRpbmclMjBib3dsfGVufDB8fHx8MTc5NzI2NjA3M3ww&ixlib=rb-4.1.0&q=85",
+        "usage": "Modal or celebration banner when a pâtée slot is hit"
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "1. PALETTE & THEME: Implement the French Bistro 'Bleu et Beige' theme in `frontend/src/index.css`. Primary accent: Deep French Navy `#1B4D89` paired with warm linen canvas `#F8F5EE`, toasted beige cards `#EFE9DB`, and golden mustard highlight `#E5A93C`.",
+    "2. FONTS: Import `@fontsource-variable/lora` for headings and brand title ('When is my pâtée ?'), and `@fontsource-variable/dm-sans` for interface and calendar text.",
+    "3. STATE & LOCK LOGIC: A weekly draw is locked for the rest of the current calendar week (Monday 00:00 to Sunday 23:59:59). Save the state in localStorage (`when_is_my_patee_v1` or backend if available). Include the unlock timestamp pointing to the coming Monday 00:00.",
+    "4. PERSISTENCE & SEEDING: If no draw exists yet, generate an initial active draw or let user pick their number (default 4 pâtées/week) and press 'Tirer au sort'. Store: `pateeCount` (0 to 21), `weekKey` (e.g. '2026-W51'), `drawLockedUntil` (ISO timestamp), and `schedule` (21 boolean items indexed 0-20 or by day+meal).",
+    "5. DEMO OVERRIDE: Add a discreet '🔄 Débloquer le tirage (Mode Test)' button in the footer or settings so testers can immediately re-draw without waiting for Monday.",
+    "6. CALENDAR GRID LAYOUT: Display 7 days (Lundi to Dimanche) with 3 rows (Matin, Midi, Soir). Clearly distinguish slots with Pâtée (rich blue card `#1B4D89` with white text, golden can/bowl icon, glowing badge) vs Croquettes (warm neutral `#F2ECE0`, subtle icon). Highlight today's column with a special 'Aujourd'hui' badge.",
+    "7. NEXT PÂTÉE BANNER: Calculate and display dynamically which meal is the very next pâtée (e.g., 'Prochaine pâtée : Mercredi Soir (dans 1 jour)').",
+    "8. RESPONSIVE DESIGN: On mobile screen (< 640px), make the 7 days easily scrollable horizontally or stackable day-by-day with a Day-of-week tab switcher, and on tablet/desktop (>= 768px) render the full 7-column x 3-row interactive grid.",
+    "9. TEST ATTRIBUTES: Ensure all specified `data-testid` attributes are present on buttons, inputs, sliders, and day columns."
+  ]
+}

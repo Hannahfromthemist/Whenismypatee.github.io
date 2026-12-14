@@ -1,33 +1,373 @@
-import { useQuery } from "@tanstack/react-query";
-import { apiGet } from "@/lib/api";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { motion } from "motion/react";
+import { toast } from "sonner";
+import { Dices, Lock, Minus, Plus, RotateCcw, UtensilsCrossed, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/sonner";
+import { apiGet, apiPost, apiPut, ApiError } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
-// Hand-written mirror of the StatusCheck Pydantic model in backend/server.py — nothing infers across the HTTP boundary.
-interface StatusCheck {
-  id: string;
-  client_name: string;
-  timestamp: string;
+// Mirrors backend/models/plan.py::PlanState
+interface PlanState {
+  patee_count: number;
+  week_start: string;
+  week_end: string;
+  today: string;
+  today_index: number;
+  current_slot: number;
+  locked: boolean;
+  next_unlock: string;
+  schedule: boolean[] | null;
+  drawn_at: string | null;
 }
 
-// queryFn calls the typed fetch layer directly — Query + apiGet composed together.
-const fetchStatusChecks = () => apiGet<StatusCheck[]>("/status");
+const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+const DAY_KEYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+const MEALS = [
+  { key: "matin", label: "Matin", time: "08h" },
+  { key: "midi", label: "Midi", time: "12h30" },
+  { key: "soir", label: "Soir", time: "19h30" },
+];
+
+const HERO_IMG =
+  "https://images.unsplash.com/photo-1543852786-1cf6624b9987?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=400";
+
+function parseDate(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function fmtDate(iso: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" }) {
+  return parseDate(iso).toLocaleDateString("fr-FR", opts);
+}
+
+function dayDate(weekStart: string, offset: number) {
+  const d = parseDate(weekStart);
+  d.setDate(d.getDate() + offset);
+  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+
+function nextPatee(plan: PlanState): string | null {
+  if (!plan.schedule) return null;
+  const idx = plan.schedule.findIndex((v, i) => v && i >= plan.current_slot);
+  if (idx === -1) return null;
+  const day = Math.floor(idx / 3);
+  const meal = MEALS[idx % 3].label;
+  const diff = day - plan.today_index;
+  const when = diff === 0 ? "aujourd'hui" : diff === 1 ? "demain" : `dans ${diff} jours`;
+  return `${DAYS[day]} ${meal} (${when})`;
+}
 
 export default function Home() {
-  // Result discarded on purpose: this splash must render identically with no backend.
-  useQuery({ queryKey: ["status"], queryFn: fetchStatusChecks, retry: false });
+  const qc = useQueryClient();
+  const { data: plan, isError } = useQuery({
+    queryKey: ["plan"],
+    queryFn: () => apiGet<PlanState>("/plan"),
+  });
+
+  const [count, setCount] = useState<number>(4);
+  useEffect(() => {
+    if (plan) setCount(plan.patee_count);
+  }, [plan?.patee_count]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setPlan = (p: PlanState) => qc.setQueryData(["plan"], p);
+
+  const countMut = useMutation({
+    mutationFn: (n: number) => apiPut<PlanState>("/plan/count", { patee_count: n }),
+    onSuccess: setPlan,
+    onError: () => toast.error("Impossible d'enregistrer le nombre de pâtées"),
+  });
+
+  const drawMut = useMutation({
+    mutationFn: async () => {
+      if (plan && count !== plan.patee_count) await apiPut<PlanState>("/plan/count", { patee_count: count });
+      const [res] = await Promise.all([
+        apiPost<PlanState>("/plan/draw"),
+        new Promise((r) => setTimeout(r, 900)),
+      ]);
+      return res;
+    },
+    onSuccess: (p) => {
+      setPlan(p);
+      toast.success(`Tirage effectué : ${p.patee_count} pâtée${p.patee_count > 1 ? "s" : ""} cette semaine !`);
+    },
+    onError: (e) => {
+      const detail = e instanceof ApiError && e.body && typeof e.body === "object" && "detail" in e.body
+        ? String((e.body as { detail: unknown }).detail)
+        : "Le tirage a échoué";
+      toast.error(detail);
+      qc.invalidateQueries({ queryKey: ["plan"] });
+    },
+  });
+
+  const resetMut = useMutation({
+    mutationFn: () => apiPost<PlanState>("/plan/reset"),
+    onSuccess: (p) => {
+      setPlan(p);
+      toast("Tirage débloqué (mode test)");
+    },
+  });
+
+  const changeCount = (n: number) => {
+    const v = Math.max(0, Math.min(21, n));
+    setCount(v);
+    countMut.mutate(v);
+  };
+
+  const locked = !!plan?.locked && !isError;
+  const schedule = !isError ? plan?.schedule ?? null : null;
+  const drawing = drawMut.isPending;
+  const next = plan && !isError ? nextPatee(plan) : null;
 
   return (
-    // The marker attribute below lets the platform probe detect the stock splash — remove it with this page
-    <div
-      data-emergent-splash
-      className="flex min-h-svh flex-col items-center justify-center bg-[#0f0f10] text-[calc(10px+2vmin)] text-white"
-    >
-      <a href="https://emergent.sh" target="_blank" rel="noopener noreferrer">
-        <img
-          src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4"
-          alt="Emergent"
-        />
-      </a>
-      <p className="mt-5">Building something incredible ~!</p>
+    <div className="min-h-screen bg-linen paper-grain text-ink">
+      <Toaster richColors />
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-10">
+        {/* Header */}
+        <header
+          data-testid="app-header"
+          className="relative flex flex-col gap-5 overflow-hidden rounded-3xl border border-[#E8E2D2] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-7"
+        >
+          <img
+            src={HERO_IMG}
+            alt="Chat affamé attendant son repas"
+            className="h-20 w-20 shrink-0 rounded-2xl object-cover ring-4 ring-sand sm:h-24 sm:w-24"
+          />
+          <div className="flex-1 space-y-1">
+            <h1 className="font-heading text-3xl font-semibold tracking-tight text-navy sm:text-4xl" data-testid="app-title">
+              When is my pâtée ?
+            </h1>
+            <p className="text-sm text-[#56687F] sm:text-base">
+              Le tirage aléatoire hebdomadaire pour les repas gourmands de votre compagnon.
+            </p>
+          </div>
+          <div
+            data-testid="current-week-badge"
+            className="self-start rounded-full bg-sand px-4 py-1.5 text-xs font-semibold text-ink sm:self-center"
+          >
+            {plan && !isError ? `Semaine du ${fmtDate(plan.week_start)} au ${fmtDate(plan.week_end)}` : "Semaine en cours"}
+          </div>
+        </header>
+
+        <div className="grid gap-6 md:grid-cols-[1.3fr_1fr]">
+          {/* Selector */}
+          <section className="space-y-5 rounded-3xl border border-sand-border bg-sand p-6 shadow-sm sm:p-8">
+            <div>
+              <h2 className="font-heading text-xl font-semibold sm:text-2xl">Nombre de pâtées par semaine</h2>
+              <p className="mt-1 text-sm text-[#5C6B7E]">Entre 0 et 21 repas (3 repas / jour × 7 jours)</p>
+            </div>
+            <div className="flex items-center gap-4">
+              <Button
+                variant="outline"
+                size="icon-lg"
+                data-testid="btn-decrease-patee"
+                aria-label="Diminuer"
+                disabled={count <= 0 || locked}
+                onClick={() => changeCount(count - 1)}
+                className="rounded-full border-sand-border bg-white transition-transform active:scale-90"
+              >
+                <Minus />
+              </Button>
+              <div className="flex-1 text-center">
+                <motion.div
+                  key={count}
+                  initial={{ scale: 0.8, opacity: 0.4 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  className="font-heading text-6xl font-bold text-navy"
+                  data-testid="patee-count-display"
+                >
+                  {count}
+                </motion.div>
+                <div className="text-xs font-medium uppercase tracking-widest text-[#5C6B7E]">pâtée{count > 1 ? "s" : ""} / 21 repas</div>
+              </div>
+              <Button
+                variant="outline"
+                size="icon-lg"
+                data-testid="btn-increase-patee"
+                aria-label="Augmenter"
+                disabled={count >= 21 || locked}
+                onClick={() => changeCount(count + 1)}
+                className="rounded-full border-sand-border bg-white transition-transform active:scale-90"
+              >
+                <Plus />
+              </Button>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={21}
+              value={count}
+              disabled={locked}
+              onChange={(e) => setCount(Number(e.target.value))}
+              onPointerUp={(e) => changeCount(Number((e.target as HTMLInputElement).value))}
+              onKeyUp={(e) => changeCount(Number((e.target as HTMLInputElement).value))}
+              data-testid="patee-slider"
+              aria-label="Nombre de pâtées par semaine"
+              className="patee-range w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            />
+            {locked && (
+              <p className="text-xs text-[#5C6B7E]" data-testid="count-locked-hint">
+                Le nombre sera modifiable au prochain tirage.
+              </p>
+            )}
+          </section>
+
+          {/* Draw CTA */}
+          <section className="flex flex-col items-center justify-center space-y-4 rounded-3xl border border-[#E8E2D2] bg-white p-6 text-center shadow-sm">
+            <Button
+              data-testid="btn-random-draw"
+              disabled={locked || drawing || !plan || isError}
+              onClick={() => drawMut.mutate()}
+              className={cn(
+                "h-auto w-full gap-3 rounded-2xl px-6 py-5 text-base font-semibold shadow-lg transition-[transform,box-shadow,background-color] duration-200",
+                locked
+                  ? "bg-[#EAE3D2] text-[#1B3354] shadow-none"
+                  : "bg-navy text-white shadow-navy/30 hover:-translate-y-0.5 hover:bg-[#163f70] hover:shadow-xl active:translate-y-0",
+              )}
+            >
+              {locked ? (
+                <Lock className="size-5" />
+              ) : (
+                <Dices className={cn("size-6 text-honey", drawing && "animate-dice-shake")} />
+              )}
+              {locked ? "Tirage de la semaine effectué" : drawing ? "Tirage en cours…" : "Tirer au sort la semaine"}
+            </Button>
+            <div aria-live="polite" data-testid="draw-lock-status" className="text-sm text-[#55677C]">
+              {locked && plan ? (
+                <span data-testid="next-unlock-timer">
+                  Prochain tirage disponible : <strong className="text-ink">lundi {fmtDate(plan.next_unlock)}</strong>
+                </span>
+              ) : (
+                "Un seul tirage par semaine — choisissez bien !"
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* Next pâtée */}
+        {schedule && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            data-testid="next-patee-hero-card"
+            className="flex items-center gap-4 rounded-2xl bg-navy p-5 text-white shadow-md"
+          >
+            <div className="grid size-11 shrink-0 place-items-center rounded-full bg-honey text-ink">
+              <Sparkles className="size-5" />
+            </div>
+            <div>
+              <div className="text-xs uppercase tracking-widest text-[#E0EAF6]">Prochaine pâtée</div>
+              <div className="font-heading text-lg font-semibold" data-testid="next-patee-text">
+                {next ?? "Plus de pâtée cette semaine… rendez-vous lundi !"}
+              </div>
+            </div>
+            <div className="ml-auto hidden text-right text-sm text-[#E0EAF6] sm:block" data-testid="patee-summary">
+              {schedule.filter(Boolean).length} pâtée(s) sur 21 repas
+            </div>
+          </motion.div>
+        )}
+
+        {/* Calendar */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 className="font-heading text-2xl font-semibold">Planning de la semaine</h2>
+            <div className="flex items-center gap-4 text-xs text-[#56687F]">
+              <span className="flex items-center gap-1.5"><span className="size-3 rounded bg-navy" /> Pâtée</span>
+              <span className="flex items-center gap-1.5"><span className="size-3 rounded border border-sand-border bg-[#F2ECE0]" /> Croquettes</span>
+            </div>
+          </div>
+
+          {!schedule && (
+            <div data-testid="calendar-empty" className="rounded-2xl border border-dashed border-sand-border bg-white/60 p-4 text-sm text-[#56687F]">
+              Aucun tirage pour cette semaine. Lancez le tirage pour découvrir les repas pâtée !
+            </div>
+          )}
+
+          <div role="grid" data-testid="calendar-weekly-grid" className="grid grid-cols-1 gap-3 md:grid-cols-7">
+            {DAYS.map((day, d) => {
+              const isToday = plan && !isError && plan.today_index === d;
+              return (
+                <div
+                  key={day}
+                  role="row"
+                  data-testid={`day-column-${DAY_KEYS[d]}`}
+                  className={cn(
+                    "rounded-2xl border bg-white p-3 shadow-sm",
+                    isToday ? "border-honey ring-2 ring-honey/40" : "border-[#E8E2D2]",
+                  )}
+                >
+                  <div className="mb-2 flex items-center justify-between md:flex-col md:items-start md:gap-0.5">
+                    <div className="font-heading text-base font-semibold">{day}</div>
+                    <div className="flex items-center gap-2">
+                      {plan && !isError && <span className="text-xs text-[#56687F]">{dayDate(plan.week_start, d)}</span>}
+                      {isToday && (
+                        <span data-testid="today-badge" className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold uppercase text-[#78350F]">
+                          Aujourd'hui
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 md:grid-cols-1">
+                    {MEALS.map((meal, m) => {
+                      const idx = d * 3 + m;
+                      const isPatee = !!schedule?.[idx];
+                      const past = plan && !isError && idx < plan.current_slot;
+                      return (
+                        <motion.div
+                          key={`${meal.key}-${schedule ? "s" : "e"}`}
+                          role="gridcell"
+                          data-testid={`meal-slot-${DAY_KEYS[d]}-${meal.key}`}
+                          data-patee={isPatee ? "true" : "false"}
+                          initial={schedule ? { opacity: 0, rotateX: -70 } : false}
+                          animate={{ opacity: 1, rotateX: 0 }}
+                          transition={{ delay: schedule ? idx * 0.035 : 0, duration: 0.35 }}
+                          className={cn(
+                            "flex min-h-[78px] flex-col justify-between rounded-xl border p-2.5 transition-colors duration-200",
+                            isPatee
+                              ? "border-navy bg-navy text-white shadow-md shadow-navy/25"
+                              : "border-sand-border/70 bg-[#F2ECE0] text-[#2C3E55]",
+                            past && "opacity-55",
+                          )}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold">{meal.label}</span>
+                            <span className={cn("text-[10px]", isPatee ? "text-[#E0EAF6]" : "text-[#6E7F94]")}>{meal.time}</span>
+                          </div>
+                          {schedule ? (
+                            isPatee ? (
+                              <div className="flex items-center gap-1 text-xs font-bold text-[#FCD34D]">
+                                <UtensilsCrossed className="size-3.5" /> Pâtée
+                              </div>
+                            ) : (
+                              <div className="text-[11px] text-[#6E7F94]">Croquettes</div>
+                            )
+                          ) : (
+                            <div className="text-[11px] text-[#6E7F94]">—</div>
+                          )}
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <footer className="flex justify-end pt-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="btn-reset-demo"
+            disabled={!locked || resetMut.isPending}
+            onClick={() => resetMut.mutate()}
+            className="gap-1.5 text-xs text-[#56687F]"
+          >
+            <RotateCcw className="size-3.5" /> Débloquer le tirage (mode test)
+          </Button>
+        </footer>
+      </main>
     </div>
   );
 }
