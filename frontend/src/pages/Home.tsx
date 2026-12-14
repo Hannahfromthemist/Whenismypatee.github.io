@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 import type { PlanState } from "@/lib/types";
 import PetDialog, { FALLBACK_PET_IMG } from "@/components/PetDialog";
 import ThemePicker, { applyTheme } from "@/components/ThemePicker";
-import InstallBanner from "@/components/InstallBanner";
 
 const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const DAY_KEYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
@@ -138,7 +137,6 @@ export default function Home() {
     <div className="min-h-screen bg-linen paper-grain text-ink">
       <Toaster richColors />
       <main className="mx-auto max-w-5xl space-y-5 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:space-y-8 sm:px-6 sm:py-10">
-        <InstallBanner />
         {/* Header */}
         <header
           data-testid="app-header"
