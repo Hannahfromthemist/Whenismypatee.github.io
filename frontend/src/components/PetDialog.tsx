@@ -138,7 +138,7 @@ export default function PetDialog({ plan }: { plan: PlanState | undefined }) {
             data-testid="btn-save-pet"
             disabled={!name.trim() || save.isPending}
             onClick={() => save.mutate()}
-            className="bg-navy text-white hover:bg-[#163f70]"
+            className="bg-navy text-white hover:bg-[#2E86C1]"
           >
             Enregistrer
           </Button>
