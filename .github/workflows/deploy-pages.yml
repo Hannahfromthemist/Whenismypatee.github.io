@@ -25,13 +25,16 @@ jobs:
         with:
           node-version: 22
 
+      - name: Enable Yarn
+        run: corepack enable
+
       - name: Build frontend
         working-directory: frontend
         env:
           VITE_BASE_PATH: /Whenismypatee.github.io/
         run: |
-          npm install --no-package-lock
-          npm run build
+          yarn install --non-interactive --network-timeout 600000
+          yarn build
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
