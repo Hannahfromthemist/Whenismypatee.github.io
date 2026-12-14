@@ -7,20 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { apiGet, apiPost, apiPut, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-
-// Mirrors backend/models/plan.py::PlanState
-interface PlanState {
-  patee_count: number;
-  week_start: string;
-  week_end: string;
-  today: string;
-  today_index: number;
-  current_slot: number;
-  locked: boolean;
-  next_unlock: string;
-  schedule: boolean[] | null;
-  drawn_at: string | null;
-}
+import type { PlanState } from "@/lib/types";
+import PetDialog, { FALLBACK_PET_IMG } from "@/components/PetDialog";
 
 const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const DAY_KEYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
@@ -30,8 +18,11 @@ const MEALS = [
   { key: "soir", label: "Soir", time: "19h30" },
 ];
 
-const HERO_IMG =
-  "https://images.unsplash.com/photo-1543852786-1cf6624b9987?crop=entropy&cs=srgb&fm=jpg&ixlib=rb-4.1.0&q=85&w=400";
+function errDetail(e: unknown, fallback: string) {
+  return e instanceof ApiError && e.body && typeof e.body === "object" && "detail" in e.body && typeof (e.body as { detail: unknown }).detail === "string"
+    ? (e.body as { detail: string }).detail
+    : fallback;
+}
 
 function parseDate(iso: string) {
   const [y, m, d] = iso.split("-").map(Number);
@@ -76,7 +67,19 @@ export default function Home() {
   const countMut = useMutation({
     mutationFn: (n: number) => apiPut<PlanState>("/plan/count", { patee_count: n }),
     onSuccess: setPlan,
-    onError: () => toast.error("Impossible d'enregistrer le nombre de pâtées"),
+    onError: (e) => {
+      toast.error(errDetail(e, "Impossible d'enregistrer le nombre de patées"));
+      qc.invalidateQueries({ queryKey: ["plan"] });
+    },
+  });
+
+  const maxMut = useMutation({
+    mutationFn: (n: number) => apiPut<PlanState>("/plan/max-per-day", { max_per_day: n }),
+    onSuccess: (p) => {
+      setPlan(p);
+      setCount(p.patee_count);
+    },
+    onError: (e) => toast.error(errDetail(e, "Impossible d'enregistrer la limite par jour")),
   });
 
   const drawMut = useMutation({
@@ -90,13 +93,10 @@ export default function Home() {
     },
     onSuccess: (p) => {
       setPlan(p);
-      toast.success(`Tirage effectué : ${p.patee_count} pâtée${p.patee_count > 1 ? "s" : ""} cette semaine !`);
+      toast.success(`Tirage effectué : ${p.patee_count} patée${p.patee_count > 1 ? "s" : ""} pour ${p.pet_name} cette semaine !`);
     },
     onError: (e) => {
-      const detail = e instanceof ApiError && e.body && typeof e.body === "object" && "detail" in e.body
-        ? String((e.body as { detail: unknown }).detail)
-        : "Le tirage a échoué";
-      toast.error(detail);
+      toast.error(errDetail(e, "Le tirage a échoué"));
       qc.invalidateQueries({ queryKey: ["plan"] });
     },
   });
@@ -109,8 +109,11 @@ export default function Home() {
     },
   });
 
+  const maxPerDay = plan && !isError ? plan.max_per_day : 3;
+  const maxTotal = maxPerDay * 7;
+
   const changeCount = (n: number) => {
-    const v = Math.max(0, Math.min(21, n));
+    const v = Math.max(0, Math.min(maxTotal, n));
     setCount(v);
     countMut.mutate(v);
   };
@@ -130,23 +133,31 @@ export default function Home() {
           className="relative flex flex-col gap-5 overflow-hidden rounded-3xl border border-[#E8E2D2] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-7"
         >
           <img
-            src={HERO_IMG}
-            alt="Chat affamé attendant son repas"
+            src={plan?.pet_photo ?? FALLBACK_PET_IMG}
+            alt={plan ? `Photo de ${plan.pet_name}` : "Chat affamé attendant son repas"}
+            data-testid="pet-photo"
             className="h-20 w-20 shrink-0 rounded-2xl object-cover ring-4 ring-sand sm:h-24 sm:w-24"
           />
           <div className="flex-1 space-y-1">
             <h1 className="font-heading text-3xl font-semibold tracking-tight text-navy sm:text-4xl" data-testid="app-title">
-              When is my pâtée ?
+              When is my patée ?
             </h1>
             <p className="text-sm text-[#56687F] sm:text-base">
-              Le tirage aléatoire hebdomadaire pour les repas gourmands de votre compagnon.
+              Les repas gourmands de{" "}
+              <strong className="font-heading text-lg text-ink" data-testid="pet-name">
+                {plan && !isError ? plan.pet_name : "votre compagnon"}
+              </strong>
+              , tirés au sort chaque semaine.
             </p>
           </div>
-          <div
-            data-testid="current-week-badge"
-            className="self-start rounded-full bg-sand px-4 py-1.5 text-xs font-semibold text-ink sm:self-center"
-          >
-            {plan && !isError ? `Semaine du ${fmtDate(plan.week_start)} au ${fmtDate(plan.week_end)}` : "Semaine en cours"}
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            <div
+              data-testid="current-week-badge"
+              className="rounded-full bg-sand px-4 py-1.5 text-xs font-semibold text-ink"
+            >
+              {plan && !isError ? `Semaine du ${fmtDate(plan.week_start)} au ${fmtDate(plan.week_end)}` : "Semaine en cours"}
+            </div>
+            <PetDialog plan={isError ? undefined : plan} />
           </div>
         </header>
 
@@ -154,8 +165,31 @@ export default function Home() {
           {/* Selector */}
           <section className="space-y-5 rounded-3xl border border-sand-border bg-sand p-6 shadow-sm sm:p-8">
             <div>
-              <h2 className="font-heading text-xl font-semibold sm:text-2xl">Nombre de pâtées par semaine</h2>
-              <p className="mt-1 text-sm text-[#5C6B7E]">Entre 0 et 21 repas (3 repas / jour × 7 jours)</p>
+              <h2 className="font-heading text-xl font-semibold sm:text-2xl">Nombre de patées par semaine</h2>
+              <p className="mt-1 text-sm text-[#5C6B7E]">Entre 0 et {maxTotal} repas ({maxPerDay} patée{maxPerDay > 1 ? "s" : ""} max / jour × 7 jours)</p>
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs font-semibold uppercase tracking-widest text-[#5C6B7E]">Patées maximum par jour</div>
+              <div className="inline-flex rounded-full border border-sand-border bg-white p-1" role="radiogroup" data-testid="max-per-day-selector">
+                {[1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    role="radio"
+                    aria-checked={maxPerDay === n}
+                    data-testid={`max-per-day-${n}`}
+                    disabled={locked || maxMut.isPending || !plan || isError}
+                    onClick={() => maxMut.mutate(n)}
+                    className={cn(
+                      "min-w-12 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors duration-200 disabled:cursor-not-allowed",
+                      maxPerDay === n ? "bg-navy text-white" : "text-ink hover:bg-sand",
+                      locked && maxPerDay !== n && "opacity-50",
+                    )}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="flex items-center gap-4">
               <Button
@@ -179,14 +213,14 @@ export default function Home() {
                 >
                   {count}
                 </motion.div>
-                <div className="text-xs font-medium uppercase tracking-widest text-[#5C6B7E]">pâtée{count > 1 ? "s" : ""} / 21 repas</div>
+                <div className="text-xs font-medium uppercase tracking-widest text-[#5C6B7E]">patée{count > 1 ? "s" : ""} / semaine (max {maxTotal})</div>
               </div>
               <Button
                 variant="outline"
                 size="icon-lg"
                 data-testid="btn-increase-patee"
                 aria-label="Augmenter"
-                disabled={count >= 21 || locked}
+                disabled={count >= maxTotal || locked}
                 onClick={() => changeCount(count + 1)}
                 className="rounded-full border-sand-border bg-white transition-transform active:scale-90"
               >
@@ -196,14 +230,14 @@ export default function Home() {
             <input
               type="range"
               min={0}
-              max={21}
+              max={maxTotal}
               value={count}
               disabled={locked}
               onChange={(e) => setCount(Number(e.target.value))}
               onPointerUp={(e) => changeCount(Number((e.target as HTMLInputElement).value))}
               onKeyUp={(e) => changeCount(Number((e.target as HTMLInputElement).value))}
               data-testid="patee-slider"
-              aria-label="Nombre de pâtées par semaine"
+              aria-label="Nombre de patées par semaine"
               className="patee-range w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             />
             {locked && (
@@ -245,7 +279,7 @@ export default function Home() {
           </section>
         </div>
 
-        {/* Next pâtée */}
+        {/* Next patée */}
         {schedule && (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
@@ -257,13 +291,13 @@ export default function Home() {
               <Sparkles className="size-5" />
             </div>
             <div>
-              <div className="text-xs uppercase tracking-widest text-[#E0EAF6]">Prochaine pâtée</div>
+              <div className="text-xs uppercase tracking-widest text-[#E0EAF6]">Prochaine patée</div>
               <div className="font-heading text-lg font-semibold" data-testid="next-patee-text">
-                {next ?? "Plus de pâtée cette semaine… rendez-vous lundi !"}
+                {next ?? "Plus de patée cette semaine… rendez-vous lundi !"}
               </div>
             </div>
             <div className="ml-auto hidden text-right text-sm text-[#E0EAF6] sm:block" data-testid="patee-summary">
-              {schedule.filter(Boolean).length} pâtée(s) sur 21 repas
+              {schedule.filter(Boolean).length} patée(s) sur 21 repas
             </div>
           </motion.div>
         )}
@@ -273,14 +307,14 @@ export default function Home() {
           <div className="flex flex-wrap items-end justify-between gap-2">
             <h2 className="font-heading text-2xl font-semibold">Planning de la semaine</h2>
             <div className="flex items-center gap-4 text-xs text-[#56687F]">
-              <span className="flex items-center gap-1.5"><span className="size-3 rounded bg-navy" /> Pâtée</span>
+              <span className="flex items-center gap-1.5"><span className="size-3 rounded bg-navy" /> Patée</span>
               <span className="flex items-center gap-1.5"><span className="size-3 rounded border border-sand-border bg-[#F2ECE0]" /> Croquettes</span>
             </div>
           </div>
 
           {!schedule && (
             <div data-testid="calendar-empty" className="rounded-2xl border border-dashed border-sand-border bg-white/60 p-4 text-sm text-[#56687F]">
-              Aucun tirage pour cette semaine. Lancez le tirage pour découvrir les repas pâtée !
+              Aucun tirage pour cette semaine. Lancez le tirage pour découvrir les repas patée !
             </div>
           )}
 
@@ -337,7 +371,7 @@ export default function Home() {
                           {schedule ? (
                             isPatee ? (
                               <div className="flex items-center gap-1 text-xs font-bold text-[#FCD34D]">
-                                <UtensilsCrossed className="size-3.5" /> Pâtée
+                                <UtensilsCrossed className="size-3.5" /> Patée
                               </div>
                             ) : (
                               <div className="text-[11px] text-[#6E7F94]">Croquettes</div>

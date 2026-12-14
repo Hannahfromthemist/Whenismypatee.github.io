@@ -1,6 +1,6 @@
-# When is my pâtée ? — SPEC
+# When is my patée ? — SPEC
 
-Single-pet weekly random planner (French UI). User picks 0–21 pâtée meals per week (7 days × Matin/Midi/Soir).
+Single-pet weekly random planner (French UI). User picks 0–21 patée meals per week (7 days × Matin/Midi/Soir).
 A "Tirer au sort" button draws random slots ONCE per calendar week (Mon→Sun, Europe/Paris via APP_TZ default).
 After drawing, button is locked until next Monday; count selector disabled while locked. Result shown as 7×3 calendar below.
 No history: only the current week's draw is shown. A "Débloquer le tirage (mode test)" footer button resets the current draw.
@@ -15,3 +15,9 @@ Mongo `plans` collection, single doc id="main": {patee_count, week_start (Monday
 - POST /plan/reset → clears current draw (demo)
 
 No auth.
+
+## Pet profile & daily cap (v2)
+- Doc also stores pet_name (default "Mon compagnon"), pet_photo (client-resized 320px JPEG data URL, or null), max_per_day (1..3, default 1).
+- PUT /plan/pet {pet_name 1..40 chars, pet_photo data:image/... | null}; header shows name + photo (edit via "Modifier le profil" dialog).
+- PUT /plan/max-per-day {1..3} clamps patee_count to max*7. PUT /plan/count rejects > max_per_day*7 (422).
+- Count & max-per-day changes return 409 while the week is locked. Draw respects max patées per day.

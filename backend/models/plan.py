@@ -4,6 +4,9 @@ from pydantic import BaseModel, Field
 
 class PlanState(BaseModel):
     patee_count: int
+    max_per_day: int  # 1..3 patées max per day
+    pet_name: str
+    pet_photo: Optional[str] = None  # resized image data URL
     week_start: str  # YYYY-MM-DD (Monday)
     week_end: str  # YYYY-MM-DD (Sunday)
     today: str
@@ -17,3 +20,12 @@ class PlanState(BaseModel):
 
 class CountUpdate(BaseModel):
     patee_count: int = Field(ge=0, le=21)
+
+
+class MaxPerDayUpdate(BaseModel):
+    max_per_day: int = Field(ge=1, le=3)
+
+
+class PetUpdate(BaseModel):
+    pet_name: str = Field(min_length=1, max_length=40)
+    pet_photo: Optional[str] = Field(default=None, max_length=600_000)  # data:image/... URL or null to remove
