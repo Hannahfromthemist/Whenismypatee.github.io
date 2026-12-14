@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { PlanState } from "@/lib/types";
 import PetDialog, { FALLBACK_PET_IMG } from "@/components/PetDialog";
 import ThemePicker, { applyTheme } from "@/components/ThemePicker";
+import InstallBanner from "@/components/InstallBanner";
 
 const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const DAY_KEYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
@@ -66,6 +67,11 @@ export default function Home() {
   useEffect(() => {
     if (plan?.theme) applyTheme(plan.theme);
   }, [plan?.theme]);
+
+  const [selectedDay, setSelectedDay] = useState<number>(0);
+  useEffect(() => {
+    if (plan) setSelectedDay(plan.today_index);
+  }, [plan?.today_index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setPlan = (p: PlanState) => qc.setQueryData(["plan"], p);
 
@@ -131,20 +137,21 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-linen paper-grain text-ink">
       <Toaster richColors />
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-10">
+      <main className="mx-auto max-w-5xl space-y-5 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:space-y-8 sm:px-6 sm:py-10">
+        <InstallBanner />
         {/* Header */}
         <header
           data-testid="app-header"
-          className="relative flex flex-col gap-5 overflow-hidden rounded-3xl border border-[#E8E2D2] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-7"
+          className="relative flex flex-wrap items-center gap-4 overflow-hidden rounded-3xl border border-[#E8E2D2] bg-white p-4 shadow-sm sm:flex-nowrap sm:gap-5 sm:p-7"
         >
           <img
             src={plan?.pet_photo ?? FALLBACK_PET_IMG}
             alt={plan ? `Photo de ${plan.pet_name}` : "Chat affamé attendant son repas"}
             data-testid="pet-photo"
-            className="h-20 w-20 shrink-0 rounded-2xl object-cover ring-4 ring-sand sm:h-24 sm:w-24"
+            className="size-16 shrink-0 rounded-2xl object-cover ring-4 ring-sand sm:size-24"
           />
-          <div className="flex-1 space-y-1">
-            <h1 className="font-heading text-3xl font-semibold tracking-tight text-navy sm:text-4xl" data-testid="app-title">
+          <div className="min-w-0 flex-1 space-y-1">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight text-navy sm:text-4xl" data-testid="app-title">
               When is my patée ?
             </h1>
             <p className="text-sm text-[#56687F] sm:text-base">
@@ -155,7 +162,7 @@ export default function Home() {
               , tirés au sort chaque semaine.
             </p>
           </div>
-          <div className="flex flex-col items-start gap-2 sm:items-end">
+          <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:items-end">
             <div
               data-testid="current-week-badge"
               className="rounded-full bg-sand px-4 py-1.5 text-xs font-semibold text-ink"
@@ -326,6 +333,35 @@ export default function Home() {
             </div>
           )}
 
+          <div className="flex gap-1.5 overflow-x-auto pb-1 md:hidden" role="tablist" data-testid="mobile-day-tabs">
+            {DAYS.map((day, d) => {
+              const active = selectedDay === d;
+              const hasPatee = !!schedule?.slice(d * 3, d * 3 + 3).some(Boolean);
+              const isToday = plan && !isError && plan.today_index === d;
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`day-tab-${DAY_KEYS[d]}`}
+                  onClick={() => setSelectedDay(d)}
+                  className={cn(
+                    "relative flex min-w-0 flex-1 flex-col items-center rounded-2xl border px-1 py-2 transition-colors duration-200",
+                    active ? "border-navy bg-navy text-white" : "border-[#E8E2D2] bg-white text-ink",
+                    isToday && !active && "border-honey",
+                  )}
+                >
+                  <span className="text-[11px] font-semibold uppercase">{day.slice(0, 3)}</span>
+                  <span className="font-heading text-lg font-semibold leading-tight">
+                    {plan && !isError ? dayDate(plan.week_start, d).split(" ")[0] : "\u00a0"}
+                  </span>
+                  <span className={cn("mt-0.5 size-1.5 rounded-full", hasPatee ? (active ? "bg-white" : "bg-navy") : "bg-transparent")} />
+                </button>
+              );
+            })}
+          </div>
+
           <div role="grid" data-testid="calendar-weekly-grid" className="grid grid-cols-1 gap-3 md:grid-cols-7">
             {DAYS.map((day, d) => {
               const isToday = plan && !isError && plan.today_index === d;
@@ -337,6 +373,7 @@ export default function Home() {
                   className={cn(
                     "rounded-2xl border bg-white p-3 shadow-sm",
                     isToday ? "border-honey ring-2 ring-honey/40" : "border-[#E8E2D2]",
+                    selectedDay !== d && "hidden md:block",
                   )}
                 >
                   <div className="mb-2 flex items-center justify-between md:flex-col md:items-start md:gap-0.5">
@@ -350,7 +387,7 @@ export default function Home() {
                       )}
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 md:grid-cols-1">
+                  <div className="grid grid-cols-1 gap-2">
                     {MEALS.map((meal, m) => {
                       const idx = d * 3 + m;
                       const isPatee = !!schedule?.[idx];
@@ -365,7 +402,7 @@ export default function Home() {
                           animate={{ opacity: 1, rotateX: 0 }}
                           transition={{ delay: schedule ? idx * 0.035 : 0, duration: 0.35 }}
                           className={cn(
-                            "flex min-h-[78px] flex-col justify-between rounded-xl border p-2.5 transition-colors duration-200",
+                            "flex min-h-[72px] flex-col justify-between rounded-xl border p-3.5 transition-colors duration-200 md:min-h-[78px] md:p-2.5",
                             isPatee
                               ? "border-navy bg-navy text-white shadow-md shadow-navy/25"
                               : "border-sand-border/70 bg-[#F2ECE0] text-[#2C3E55]",
@@ -373,19 +410,19 @@ export default function Home() {
                           )}
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold">{meal.label}</span>
-                            <span className={cn("text-[10px]", isPatee ? "text-navy-soft" : "text-[#6E7F94]")}>{meal.time}</span>
+                            <span className="text-base font-semibold md:text-xs">{meal.label}</span>
+                            <span className={cn("text-xs md:text-[10px]", isPatee ? "text-navy-soft" : "text-[#6E7F94]")}>{meal.time}</span>
                           </div>
                           {schedule ? (
                             isPatee ? (
-                              <div className="flex items-center gap-1 text-xs font-bold text-white">
-                                <UtensilsCrossed className="size-3.5" /> Patée
+                              <div className="flex items-center gap-1.5 text-sm font-bold text-white md:gap-1 md:text-xs">
+                                <UtensilsCrossed className="size-4 md:size-3.5" /> Patée
                               </div>
                             ) : (
-                              <div className="text-[11px] text-[#6E7F94]">Croquettes</div>
+                              <div className="text-sm text-[#6E7F94] md:text-[11px]">Croquettes</div>
                             )
                           ) : (
-                            <div className="text-[11px] text-[#6E7F94]">—</div>
+                            <div className="text-sm text-[#6E7F94] md:text-[11px]">—</div>
                           )}
                         </motion.div>
                       );

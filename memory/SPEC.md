@@ -25,3 +25,8 @@ No auth.
 ## Theme (v3)
 - `theme` field (ciel|sauge|rose|lavande|peche|menthe, default ciel); PUT /plan/theme (422 on unknown). Header "Couleur" popover switches it.
 - Frontend: CSS vars --brand/--brand-hover/--brand-soft overridden by `html[data-theme]`; cached in localStorage "patee-theme" to avoid flash.
+
+## PWA / mobile (v4)
+- public/manifest.webmanifest (name "When is my patée ?", short "Ma patée", standalone), icons icon-192/512 + apple-touch-icon, public/sw.js (navigation network-first, /api never cached) registered in main.tsx.
+- InstallBanner: Android/Chrome native install button (beforeinstallprompt), iOS "Partager → Sur l'écran d'accueil" hint; dismiss stored in localStorage "patee-install-dismissed".
+- Mobile (<md): day tabs (day-tab-{jour}) show one day at a time (default today) with big meal cards; desktop keeps the 7-column grid.
