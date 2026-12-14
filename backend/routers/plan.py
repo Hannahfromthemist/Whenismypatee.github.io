@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException
 
 from lib.db import db
-from models.plan import CountUpdate, MaxPerDayUpdate, PetUpdate, PlanState
+from models.plan import CountUpdate, MaxPerDayUpdate, PetUpdate, PlanState, ThemeUpdate
 
 router = APIRouter()
 
@@ -55,6 +55,7 @@ def _to_state(doc: dict) -> PlanState:
         max_per_day=max_per_day,
         pet_name=doc.get("pet_name") or DEFAULT_PET_NAME,
         pet_photo=doc.get("pet_photo"),
+        theme=doc.get("theme") or "ciel",
         week_start=monday.isoformat(),
         week_end=sunday.isoformat(),
         today=today.isoformat(),
@@ -120,6 +121,13 @@ async def set_pet(body: PetUpdate):
     await db.plans.update_one(
         {"id": PLAN_ID}, {"$set": {"pet_name": body.pet_name.strip(), "pet_photo": body.pet_photo}}
     )
+    return _to_state(await _get_doc())
+
+
+@router.put("/plan/theme", response_model=PlanState)
+async def set_theme(body: ThemeUpdate):
+    await _get_doc()
+    await db.plans.update_one({"id": PLAN_ID}, {"$set": {"theme": body.theme}})
     return _to_state(await _get_doc())
 
 

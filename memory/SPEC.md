@@ -21,3 +21,7 @@ No auth.
 - PUT /plan/pet {pet_name 1..40 chars, pet_photo data:image/... | null}; header shows name + photo (edit via "Modifier le profil" dialog).
 - PUT /plan/max-per-day {1..3} clamps patee_count to max*7. PUT /plan/count rejects > max_per_day*7 (422).
 - Count & max-per-day changes return 409 while the week is locked. Draw respects max patées per day.
+
+## Theme (v3)
+- `theme` field (ciel|sauge|rose|lavande|peche|menthe, default ciel); PUT /plan/theme (422 on unknown). Header "Couleur" popover switches it.
+- Frontend: CSS vars --brand/--brand-hover/--brand-soft overridden by `html[data-theme]`; cached in localStorage "patee-theme" to avoid flash.

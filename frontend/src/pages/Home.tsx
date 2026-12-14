@@ -9,6 +9,7 @@ import { apiGet, apiPost, apiPut, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { PlanState } from "@/lib/types";
 import PetDialog, { FALLBACK_PET_IMG } from "@/components/PetDialog";
+import ThemePicker, { applyTheme } from "@/components/ThemePicker";
 
 const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const DAY_KEYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
@@ -61,6 +62,10 @@ export default function Home() {
   useEffect(() => {
     if (plan) setCount(plan.patee_count);
   }, [plan?.patee_count]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (plan?.theme) applyTheme(plan.theme);
+  }, [plan?.theme]);
 
   const setPlan = (p: PlanState) => qc.setQueryData(["plan"], p);
 
@@ -157,7 +162,10 @@ export default function Home() {
             >
               {plan && !isError ? `Semaine du ${fmtDate(plan.week_start)} au ${fmtDate(plan.week_end)}` : "Semaine en cours"}
             </div>
-            <PetDialog plan={isError ? undefined : plan} />
+            <div className="flex gap-2">
+              <ThemePicker plan={isError ? undefined : plan} />
+              <PetDialog plan={isError ? undefined : plan} />
+            </div>
           </div>
         </header>
 
@@ -257,7 +265,7 @@ export default function Home() {
                 "h-auto w-full gap-3 rounded-2xl px-6 py-5 text-base font-semibold shadow-lg transition-[transform,box-shadow,background-color] duration-200",
                 locked
                   ? "bg-[#EAE3D2] text-[#1B3354] shadow-none"
-                  : "bg-navy text-white shadow-navy/30 hover:-translate-y-0.5 hover:bg-[#2E86C1] hover:shadow-xl active:translate-y-0",
+                  : "bg-navy text-white shadow-navy/30 hover:-translate-y-0.5 hover:bg-navy-hover hover:shadow-xl active:translate-y-0",
               )}
             >
               {locked ? (
@@ -291,12 +299,12 @@ export default function Home() {
               <Sparkles className="size-5" />
             </div>
             <div>
-              <div className="text-xs uppercase tracking-widest text-[#F0F8FF]">Prochaine patée</div>
+              <div className="text-xs uppercase tracking-widest text-navy-soft">Prochaine patée</div>
               <div className="font-heading text-lg font-semibold" data-testid="next-patee-text">
                 {next ?? "Plus de patée cette semaine… rendez-vous lundi !"}
               </div>
             </div>
-            <div className="ml-auto hidden text-right text-sm text-[#F0F8FF] sm:block" data-testid="patee-summary">
+            <div className="ml-auto hidden text-right text-sm text-navy-soft sm:block" data-testid="patee-summary">
               {schedule.filter(Boolean).length} patée(s) sur 21 repas
             </div>
           </motion.div>
@@ -366,7 +374,7 @@ export default function Home() {
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-semibold">{meal.label}</span>
-                            <span className={cn("text-[10px]", isPatee ? "text-[#F0F8FF]" : "text-[#6E7F94]")}>{meal.time}</span>
+                            <span className={cn("text-[10px]", isPatee ? "text-navy-soft" : "text-[#6E7F94]")}>{meal.time}</span>
                           </div>
                           {schedule ? (
                             isPatee ? (

@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -7,6 +7,7 @@ class PlanState(BaseModel):
     max_per_day: int  # 1..3 patées max per day
     pet_name: str
     pet_photo: Optional[str] = None  # resized image data URL
+    theme: str = "ciel"
     week_start: str  # YYYY-MM-DD (Monday)
     week_end: str  # YYYY-MM-DD (Sunday)
     today: str
@@ -24,6 +25,10 @@ class CountUpdate(BaseModel):
 
 class MaxPerDayUpdate(BaseModel):
     max_per_day: int = Field(ge=1, le=3)
+
+
+class ThemeUpdate(BaseModel):
+    theme: Literal["ciel", "sauge", "rose", "lavande", "peche", "menthe"]
 
 
 class PetUpdate(BaseModel):
